@@ -1,6 +1,6 @@
 """Anime-night theme. Usage: python3 theme.py <gui/theme folder>"""
 import sys, os, glob, random, colorsys, re
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageChops
 
 T = sys.argv[1]
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -56,4 +56,65 @@ for f in (f"{T}/portrait_hdpi/ui.xml", f"{T}/common/portrait.xml"):
                        r'\1\n\t\t\t<image><image resource="wallpaper"/><placement x="0" y="0"/></image>', s)
         assert n == 1, "page template not found"
     open(f, "w").write(s)
+# 5. buttons: dark glass with a pink edge instead of grey
+for f in glob.glob(f"{IMG}/main_button*.png"):
+    im = Image.open(f).convert("RGBA")
+    a = im.getchannel("A")
+    new = Image.new("RGBA", im.size, (48, 32, 82, 255))
+    left = a.getbbox()[0]
+    ImageDraw.Draw(new).rectangle([left, 0, left + 11, im.height], fill=(255, 79, 154, 255))
+    new.putalpha(a.point(lambda v: v * 225 // 255))
+    new.save(f)
+
+# 6. brighter navigation icons
+for n in ("back", "home", "console"):
+    im = Image.open(f"{IMG}/{n}.png").convert("RGBA")
+    white = Image.new("RGBA", im.size, (240, 236, 255, 255))
+    white.putalpha(im.getchannel("A"))
+    white.save(f"{IMG}/{n}.png")
+
+# 7. torii header logo in place of the TWRP one
+old = Image.open(f"{IMG}/logo.png").convert("RGBA")
+x0, y0, x1, y1 = old.getchannel("A").getbbox()
+icon = Image.new("RGBA", (400, 400))
+d = ImageDraw.Draw(icon)
+d.ellipse([0, 0, 399, 399], fill=(48, 32, 82, 255))
+d.ellipse([130, 50, 270, 190], fill=(255, 214, 232, 255))
+for box in ([50, 130, 350, 170], [80, 200, 320, 228], [100, 170, 135, 340], [265, 170, 300, 340]):
+    d.rectangle(box, fill=(255, 79, 154, 255))
+logo = Image.new("RGBA", old.size)
+logo.paste(icon.resize((x1 - x0, y1 - y0), Image.LANCZOS), (x0, y0))
+logo.save(f"{IMG}/logo.png")
+
+# 8. title
+for f in (f"{T}/common/languages/en.xml", f"{T}/common/portrait.xml"):
+    s = open(f).read().replace("Team Win Recovery Project", "Anmol Recovery")
+    open(f, "w").write(s)
+# 9. frosted glass: blurred wallpaper, see-through buttons and header
+from PIL import ImageFilter
+wp = Image.new("RGBA", (W, H), (16, 12, 34, 255))
+d = ImageDraw.Draw(wp)
+for box, col in (([-250, 150, 650, 1000], (255, 79, 154)), ([500, 550, 1350, 1450], (90, 110, 255)),
+                 ([-150, 1150, 750, 2050], (150, 70, 230)), ([650, 50, 1050, 450], (255, 180, 210))):
+    d.ellipse(box, fill=col + (255,))
+wp = wp.filter(ImageFilter.GaussianBlur(130))
+wp = Image.alpha_composite(wp, Image.new("RGBA", wp.size, (10, 8, 24, 70)))  # keeps text readable
+wp.save(f"{IMG}/wallpaper.png")
+
+for f in glob.glob(f"{IMG}/main_button*.png"):
+    a = Image.open(f).convert("RGBA").getchannel("A")
+    shape = a.point(lambda v: 255 if v > 100 else 0)
+    edge = ImageChops.subtract(shape, shape.filter(ImageFilter.MinFilter(7)))
+    glass = Image.new("RGBA", a.size, (255, 255, 255, 0))
+    shine = Image.linear_gradient("L").resize(a.size).point(lambda v: 70 - v * 45 // 255)
+    glass.putalpha(ImageChops.multiply(shape, shine))
+    rim = Image.new("RGBA", a.size, (255, 255, 255, 0))
+    rim.putalpha(edge.point(lambda v: v * 120 // 255))
+    Image.alpha_composite(glass, rim).save(f)
+
+f = f"{T}/portrait_hdpi/ui.xml"
+s = open(f).read()
+s, n = re.subn(r'(<template name="page">.*?<fill color=")%accent_color%(")', r'\1#FFFFFF26\2', s, count=1, flags=re.S)
+assert n == 1, "header not found"
+open(f, "w").write(s)
 print("theme applied")

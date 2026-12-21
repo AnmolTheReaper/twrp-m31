@@ -117,4 +117,54 @@ s = open(f).read()
 s, n = re.subn(r'(<template name="page">.*?<fill color=")%accent_color%(")', r'\1#FFFFFF26\2', s, count=1, flags=re.S)
 assert n == 1, "header not found"
 open(f, "w").write(s)
+# 10. glass everywhere: lists, keyboard, nav bar, pop-ups and headers
+for f in (f"{T}/portrait_hdpi/ui.xml", f"{T}/common/portrait.xml"):
+    s = open(f).read()
+    head, sep, tail = s.partition('<template name="page">')
+    fix = lambda x: re.sub(r'<background color="(%background_color%|#111111|#140F29)"', '<background color="#FFFFFF1A"', x)
+    if sep:   # keep the page's own base colour solid
+        first, rest = tail.split('<background color="%background_color%"/>', 1)
+        s = fix(head) + sep + first + '<background color="%background_color%"/>' + fix(rest)
+    else:
+        s = fix(s)
+    s = re.sub(r'<fill color="(#000000|%background_color%)"', '<fill color="#FFFFFF14"', s)
+    open(f, "w").write(s)
+
+# 11. redraw the whole screen on any change, so see-through areas don't smear
+f = f"{T}/../pages.cpp"
+if os.path.exists(f):
+    s = open(f).read()
+    start = s.index("int Page::Update(void)")
+    end = s.index("int Page::NotifyTouch", start)
+    body = s[start:end].replace("return retCode;", "return retCode > 0 ? 2 : 0;")
+    open(f, "w").write(s[:start] + body + s[end:])
+
+# 12. new boot splash
+def font(n):
+    from PIL import ImageFont
+    p = f"{T}/common/fonts/RobotoCondensed-Regular.ttf"
+    return ImageFont.truetype(p, n)
+
+big = Image.new("RGBA", (700, 760))
+glow = Image.new("RGBA", big.size)
+ImageDraw.Draw(glow).ellipse([130, 60, 570, 500], outline=(255, 79, 154, 255), width=34)
+big.alpha_composite(glow.filter(ImageFilter.GaussianBlur(28)))
+card = Image.new("RGBA", big.size)
+d = ImageDraw.Draw(card)
+d.ellipse([150, 80, 550, 480], fill=(255, 255, 255, 40), outline=(255, 255, 255, 190), width=5)
+d.line([(250, 390), (350, 165), (450, 390)], fill=(255, 255, 255, 255), width=34, joint="curve")
+d.line([(292, 312), (408, 312)], fill=(255, 79, 154, 255), width=28)
+d.text((350, 590), "ANMOL", font=font(150), fill="white", anchor="mm")
+d.text((350, 700), "R E C O V E R Y", font=font(48), fill=(255, 190, 215, 255), anchor="mm")
+big.alpha_composite(card)
+big.save(f"{IMG}/splashlogo.png")
+
+f = f"{T}/portrait_hdpi/splash.xml"
+s = open(f).read()
+s = s.replace("</resources>", '\t<image name="wallpaper" filename="wallpaper"/>\n\t</resources>', 1)
+s, n = re.subn(r'<fill color="%header_color%">.*?</fill>',
+               '<image><image resource="wallpaper"/><placement x="0" y="0"/></image>', s, flags=re.S)
+assert n == 1, "splash header not found"
+open(f, "w").write(s)
+
 print("theme applied")

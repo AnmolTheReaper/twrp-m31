@@ -1,0 +1,25 @@
+name: Build TWRP M31
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          sudo docker image prune -af
+          df -h /
+
+      - name: Build
+        run: bash build_twrp.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TWRP-Anmol-m31
+          path: |
+            /home/runner/twrp/out/target/product/m31/recovery.img
+            /home/runner/twrp/out/target/product/m31/TWRP-*.tar

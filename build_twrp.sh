@@ -2,17 +2,18 @@
 # TWRP 12.1 for Galaxy M31 (SM-M315F) with a custom name and theme.
 # Run: bash build_twrp.sh     (safe to run again if it stops)
 set -eo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
 
 NAME="Anmol"
-ACCENT="#8B5CF6"      # main colour
-BG="#0D0D12"          # splash background
-HEADER="#1C1B29"      # splash header
+ACCENT="#FF4F9A"      # main colour
+BG="#0D0A1C"          # splash background
+HEADER="#0D0A1C"      # splash header
 TOP="$HOME/twrp"      # keep inside WSL, never under /mnt/
 
 echo "== 1. packages"
 sudo apt update
 sudo apt install -y git curl zip unzip bc bison flex build-essential rsync python3 python-is-python3 \
-  zlib1g-dev lib32z1-dev libc6-dev-i386 libssl-dev libxml2-utils xsltproc fontconfig imagemagick libncurses6 libtinfo6
+  zlib1g-dev lib32z1-dev libc6-dev-i386 libssl-dev libxml2-utils xsltproc fontconfig python3-pil libncurses6 libtinfo6
 for l in ncurses tinfo; do
   [ -e /usr/lib/x86_64-linux-gnu/lib$l.so.5 ] || sudo ln -s lib$l.so.6 /usr/lib/x86_64-linux-gnu/lib$l.so.5
 done
@@ -39,8 +40,9 @@ sed -i -e "s/\(name=\"background_color\" value=\"\)#[0-9A-Fa-f]*/\1$BG/" \
        -e "s/\(name=\"header_color\" value=\"\)#[0-9A-Fa-f]*/\1$HEADER/" \
        -e "s/Recovery Project %tw_version%/$NAME Recovery %tw_version%/" \
        -e "s/<text color=\"%header_color%\">/<text color=\"$ACCENT\">/" $T/portrait_hdpi/splash.xml
-# recolour the blue parts of icons
-find $T/portrait_hdpi/images -name '*.png' -exec mogrify -fuzz 20% -fill "$ACCENT" -opaque "#0090CA" {} +
+
+sed -i "s/\(name=\"background_color\" value=\"\)#[0-9A-Fa-f]*/\1$BG/" $T/portrait_hdpi/ui.xml
+python3 "$HERE/theme.py" "$T"
 
 echo "== 4. build"
 export ALLOW_MISSING_DEPENDENCIES=true LC_ALL=C
